@@ -1,9 +1,13 @@
+const DARK_TEXT_FROM = 0.6;
+/** For text too small to stay readable in white on a mid-tone. */
+export const SMALL_DARK_TEXT_FROM = 0.49;
+
 /** Black or white, whichever reads best on the given background. */
-export function contrastText(hex: string | null): string {
+export function contrastText(hex: string | null, darkFrom = DARK_TEXT_FROM): string {
   if (!hex) return "var(--text)";
   const n = parseInt(hex.slice(1), 16);
   const luminance = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  return luminance > 0.6 ? "#111" : "#fff";
+  return luminance > darkFrom ? "#111" : "#fff";
 }
 
 /** Red means "recording": a track in a red-ish colour is shown in this one instead. */

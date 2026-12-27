@@ -117,7 +117,8 @@ your shell wins over the file):
 Some features read information that Live does not expose by itself. They are all optional and off by default:
 
 - **Record length** per musician, read from small JSON files written by any tool (a Max device, a script, ClyphX…).
-- **Chain label and macro panel**, following the chain selected by a rack macro of your choice.
+- **Chain label and macro panel**, following the chain selected by a rack macro of your choice. Macros are
+  coloured from their name (`Delay`, `HC`, `Reso`…); the words and colours are in `web/src/lib/macro-color.ts`.
 - **Cue**, **Overdub** highlight, **effect flags**.
 
 The formats are in [docs/integrations.md](docs/integrations.md).

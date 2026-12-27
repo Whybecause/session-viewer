@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "./lib/i18n.ts";
   import { chainLabel } from "./lib/chain-label.ts";
+  import { SMALL_DARK_TEXT_FROM, contrastText } from "./lib/color.ts";
   import type { MyControls } from "./lib/controls.ts";
+  import { macroColor } from "./lib/macro-color.ts";
   import { MACRO_MAX } from "../../server/protocol.ts";
 
   let { controls, landscape }: { controls: MyControls; landscape: boolean } = $props();
@@ -39,7 +41,16 @@
   </header>
   <ol class="macros">
     {#each cells as macro, i (i)}
-      <li class="macro" class:flash={flashed === i + 1} class:empty={!macro} class:overridden={macro?.overridden}>
+      {@const color = macro && macroColor(macro.name)}
+      <li
+        class="macro"
+        class:colored={color}
+        class:flash={flashed === i + 1}
+        class:empty={!macro}
+        class:overridden={macro?.overridden}
+        style:--fill={color}
+        style:--ink={color && contrastText(color, SMALL_DARK_TEXT_FROM)}
+      >
         {#if macro}
           <span class="name" title={macro.overridden ? t("musician.macroOverridden", { name: macro.name }) : macro.name}>{macro.name}</span>
           <span class="meter" aria-hidden="true"><span class="level" style:width="{(macro.value / MACRO_MAX) * 100}%"></span></span>
@@ -108,9 +119,24 @@
     color: var(--on-accent);
     transition: none;
   }
+  /* After the flash, so a coloured macro keeps its colour and flashes with an outline instead. */
+  .macro.colored {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .colored.flash {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+  }
   /* Live's own cue for an overridden automation is orange: same colour, so it reads the same. */
   .overridden {
     box-shadow: inset 0 0 0 1px var(--setting);
+  }
+  /* The dark line keeps the orange apart from a colour close to it. */
+  .colored.overridden {
+    box-shadow:
+      inset 0 0 0 2px var(--setting),
+      inset 0 0 0 3px var(--surface);
   }
   .name {
     overflow: hidden;
@@ -129,20 +155,27 @@
   .meter {
     position: absolute;
     inset: auto 0 0;
-    height: 3px;
+    height: 6px;
+    padding: 1px 0;
+    box-sizing: border-box;
     background: var(--line);
-    overflow: hidden;
   }
   .level {
     display: block;
     height: 100%;
     background: var(--accent);
   }
-  .flash .meter {
-    background: color-mix(in srgb, var(--on-accent) 30%, transparent);
+  .colored .value {
+    opacity: 1;
   }
+  /* White in a dark groove, not the text colour: it reads the same on every fill, pale or dark. */
+  .colored .meter,
+  .flash .meter {
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+  }
+  .colored .level,
   .flash .level {
-    background: var(--on-accent);
+    background: #fff;
   }
   @media (prefers-reduced-motion: reduce) {
     .macro {
