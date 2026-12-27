@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { type Musician, panelKey } from "./protocol.ts";
-import { ControlsState, chosenRacks, rackTargets } from "./rack-controls.ts";
+import { ControlsState, chosenTracks, rackTargets } from "./rack-controls.ts";
 
 const view = { first: "ALEX 1", last: "ALEX 4" };
 const alex: Musician = {
@@ -69,7 +69,7 @@ describe("rackTargets", () => {
   });
 });
 
-describe("chosenRacks", () => {
+describe("chosenTracks", () => {
   const arp = { track: "ALEX 1", rack: "ARP", mode: "rack" as const };
   const withArp: Musician = { ...alex, controls: [...(alex.controls ?? []), arp] };
   const ben: Musician = {
@@ -82,25 +82,28 @@ describe("chosenRacks", () => {
 
   test("gives the first rack of the chosen track, whatever else the clip does", () => {
     const name = '[ALEX_1_SEL] %ALEX% = "ALEX 1"; %ALEX_CLIPS% = "ALEX 4"; REC_SELECT ALEX TRACK "ALEX 4"';
-    expect(chosenRacks(name, band)).toEqual([{ musician: "ALEX", track: "ALEX 1", rack: "ALEX 1" }]);
+    expect(chosenTracks(name, band)).toEqual([{ musician: "ALEX", track: "ALEX 1", rack: "ALEX 1" }]);
   });
 
   test("follows each musician's own order on a track they share", () => {
-    expect(chosenRacks('%BEN% = "ALEX 1"', band)).toEqual([{ musician: "BEN", track: "ALEX 1", rack: "ARP" }]);
+    expect(chosenTracks('%BEN% = "ALEX 1"', band)).toEqual([{ musician: "BEN", track: "ALEX 1", rack: "ARP" }]);
   });
 
   test("one clip can choose for several musicians, over several lines", () => {
-    expect(chosenRacks('[INIT]\n%alex% = "ALEX 4";\n%BEN% = "BEN 4";', band)).toEqual([
+    expect(chosenTracks('[INIT]\n%alex% = "ALEX 4";\n%BEN% = "BEN 4";', band)).toEqual([
       { musician: "ALEX", track: "ALEX 4", rack: "DRUMS" },
       { musician: "BEN", track: "BEN 4", rack: "BEN 4" },
     ]);
   });
 
-  test("ignores a clip that only uses the variable, a track they do not control, and plain names", () => {
-    expect(chosenRacks("[ALEX_ARP] TRACK_ARP %ALEX%", band)).toEqual([]);
-    expect(chosenRacks('%ALEX% = "ALEX 2"', band)).toEqual([]);
-    expect(chosenRacks('%ALEX% = "BEN 4"', band)).toEqual([]);
-    expect(chosenRacks("Riff", band)).toEqual([]);
+  test("a track the musician does not control is still their choice, without a rack to show", () => {
+    expect(chosenTracks('%ALEX% = "ALEX 2"', band)).toEqual([{ musician: "ALEX", track: "ALEX 2", rack: null }]);
+    expect(chosenTracks('%ALEX% = "BEN 4"', band)).toEqual([{ musician: "ALEX", track: "BEN 4", rack: null }]);
+  });
+
+  test("ignores a clip that only uses the variable, and plain names", () => {
+    expect(chosenTracks("[ALEX_ARP] TRACK_ARP %ALEX%", band)).toEqual([]);
+    expect(chosenTracks("Riff", band)).toEqual([]);
   });
 });
 
@@ -129,6 +132,35 @@ describe("ControlsState", () => {
     expect(panels).toEqual({ [panelKey(sound)]: sound, [panelKey(rate)]: rate });
     expect(focus.ALEX).toEqual({ track: "ALEX 1", rack: "ARP", macro: 1, touch: 1 });
     expect(state.message([alex]).focus.ALEX.rack).toBe("ALEX 1");
+  });
+
+  test("a choice moves the panel and stays known while a knob shows another track", () => {
+    const state = new ControlsState(() => undefined);
+    expect(state.message([alex]).focus.ALEX.chosen).toBeUndefined();
+    state.choose({ musician: "ALEX", track: "ALEX 4", rack: "DRUMS" });
+    expect(state.message([alex]).focus.ALEX).toEqual({ track: "ALEX 4", rack: "DRUMS", macro: null, touch: 1, chosen: "ALEX 4" });
+
+    state.touch(["ALEX"], "ALEX 1", "ALEX 1", 2);
+    expect(state.message([alex]).focus.ALEX).toMatchObject({ track: "ALEX 1", macro: 2, chosen: "ALEX 4" });
+  });
+
+  test("choosing a track without a rack leaves the panel where it is, and the previous choice does not linger", () => {
+    const onChange = vi.fn();
+    const state = new ControlsState(onChange);
+    state.choose({ musician: "ALEX", track: "ALEX 4", rack: "DRUMS" });
+    onChange.mockClear();
+    state.choose({ musician: "ALEX", track: "ALEX 2", rack: null });
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(state.message([alex]).focus.ALEX).toMatchObject({ track: "ALEX 4", chosen: "ALEX 2" });
+  });
+
+  test("a new load of the set keeps the choice, losing Live forgets it", () => {
+    const state = new ControlsState(() => undefined);
+    state.choose({ musician: "ALEX", track: "ALEX 4", rack: "DRUMS" });
+    state.reset();
+    expect(state.message([alex]).focus.ALEX.chosen).toBe("ALEX 4");
+    state.forgetChosen();
+    expect(state.message([alex]).focus.ALEX).toEqual({ track: "ALEX 4", rack: "DRUMS", macro: null, touch: 1 });
   });
 
   test("a focus on a track the musician no longer controls falls back to their first control", () => {

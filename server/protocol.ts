@@ -297,6 +297,8 @@ export interface ControlFocus {
   macro: number | null;
   /** Bumped at each touch, so a phone flashes the macro again without comparing clocks with the server. */
   touch: number;
+  /** The track a clip last chose for this musician, which a knob of another track does not change. Absent: unknown. */
+  chosen?: string;
 }
 
 export interface ControlsMessage {

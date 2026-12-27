@@ -4,7 +4,6 @@ import {
   type ControlPanel,
   type ControlsMessage,
   type Musician,
-  type RackRef,
   type Settings,
   panelKey,
   sameRack,
@@ -58,15 +57,23 @@ export function rackTargets({
 // A ClyphX variable named like a musician holds the track they chose: an X-Clip sets it with %ALEX% = "ALEX 2".
 const CHOSEN_TRACK = /%(\w+)%\s*=\s*"([^"]+)"/g;
 
-/** For each musician the clip's name chooses a track for, the first rack of that track in their own list. */
-export const chosenRacks = (clipName: string, musicians: readonly Musician[]): (RackRef & { musician: string })[] =>
+export interface ChosenTrack {
+  musician: string;
+  track: string;
+  /** The first rack of that track in the musician's own list, null when it has none there. */
+  rack: string | null;
+}
+
+/** The track the clip's name chooses, for each musician it names. */
+export const chosenTracks = (clipName: string, musicians: readonly Musician[]): ChosenTrack[] =>
   [...clipName.matchAll(CHOSEN_TRACK)].flatMap(([, variable, track]) =>
     musicians
       .filter(({ name }) => name.toLowerCase() === variable.toLowerCase())
-      .flatMap(({ name, controls }) => {
-        const control = controls?.find((c) => c.track === track);
-        return control ? [{ musician: name, track, rack: control.rack }] : [];
-      }),
+      .map(({ name, controls }) => ({
+        musician: name,
+        track,
+        rack: controls?.find((c) => c.track === track)?.rack ?? null,
+      })),
   );
 
 export interface ControlsSink {
@@ -80,6 +87,7 @@ export interface ControlsSink {
 export class ControlsState implements ControlsSink {
   private panels: Record<string, ControlPanel> = {};
   private focus: Record<string, ControlFocus> = {};
+  private chosen: ReadonlyMap<string, string> = new Map();
   private touches = 0;
   // A knob or an automation moves one panel at a time: phones get that panel, not every musician's.
   private changed = new Set<string>();
@@ -113,6 +121,18 @@ export class ControlsState implements ControlsSink {
     this.onChange();
   }
 
+  choose({ musician, track, rack }: ChosenTrack): void {
+    this.chosen = new Map([...this.chosen, [musician, track]]);
+    if (rack === null) this.onChange();
+    else this.touch([musician], track, rack, null);
+  }
+
+  /** For a lost connection: choices made meanwhile are not seen, and a wrong track is worse than none. */
+  forgetChosen(): void {
+    this.chosen = new Map();
+    this.onChange();
+  }
+
   /** Everything, for a phone that just connected. */
   message(musicians: readonly Musician[]): ControlsMessage {
     return { type: "controls", full: true, panels: this.panels, focus: this.focusOf(musicians) };
@@ -135,7 +155,8 @@ export class ControlsState implements ControlsSink {
         if (!first) return [];
         const kept = this.focus[m.name];
         const isKept = kept && m.controls?.some((c) => sameRack(c, kept));
-        return [[m.name, isKept ? kept : { track: first.track, rack: first.rack, macro: null, touch: 0 }]];
+        const shown = isKept ? kept : { track: first.track, rack: first.rack, macro: null, touch: 0 };
+        return [[m.name, { ...shown, chosen: this.chosen.get(m.name) }]];
       }),
     );
   }

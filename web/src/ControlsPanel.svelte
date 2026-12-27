@@ -20,6 +20,11 @@
     return panel.chain ? chainLabel(panel.chain) : t("musician.panelNoChain");
   });
 
+  /** The musician's own track, while the panel shows another one whose knob was turned. */
+  const chosenElsewhere = $derived(controls.focus.chosen === controls.focus.track ? undefined : controls.focus.chosen);
+  const chosenLabel = $derived(chosenElsewhere && t("musician.panelChosen", { track: chosenElsewhere }));
+  const label = $derived([t("musician.panelMacros", { track: controls.focus.track }), chosenLabel].filter(Boolean).join(", "));
+
   // Primitives: every macro value update brings a new focus object, and only a new touch should flash again.
   const touch = $derived(controls.focus.touch);
   const touched = $derived(controls.focus.macro);
@@ -34,10 +39,13 @@
   });
 </script>
 
-<section class="controls" class:landscape aria-label={t("musician.panelMacros", { track: controls.focus.track })}>
+<section class="controls" class:landscape aria-label={label}>
   <header>
-    <strong>{controls.focus.track}</strong>
+    <strong class:aside={chosenElsewhere}>{controls.focus.track}</strong>
     <span class="sub">{subtitle}</span>
+    {#if chosenElsewhere}
+      <span class="chosen" title={chosenLabel}>{chosenElsewhere}</span>
+    {/if}
   </header>
   <ol class="macros">
     {#each cells as macro, i (i)}
@@ -86,6 +94,26 @@
     color: var(--muted);
     font-weight: 600;
     text-overflow: ellipsis;
+  }
+  .aside {
+    color: var(--muted);
+  }
+  .chosen {
+    flex: none;
+    margin-left: auto;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  /* Drawn like the lit button of a controller, so it reads as "this one is on" without a word. */
+  .chosen::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 2px;
+    background: currentColor;
+    vertical-align: 1px;
   }
   .macros {
     display: grid;

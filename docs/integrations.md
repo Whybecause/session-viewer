@@ -121,7 +121,12 @@ waiting for a knob:
 ```
 
 It is how a ClyphX Pro X-Clip sets a variable, named here like the musician (letters, digits and `_` only, any case).
-The panel shows the first rack of that track in the musician's list. A track that is not in the list is ignored.
+The panel shows the first rack of that track in the musician's list. A track that is not in the list leaves the panel
+where it is.
+
+Turning a knob of another track then moves the panel there. Its title turns grey and "Ben 2" is written in green on the
+right, so the track on screen is not taken for the chosen one. The app forgets the choice when it loses Live, for example
+when another set opens: nothing is shown until the next clip that makes one.
 
 ## Cue
 
