@@ -22,7 +22,7 @@
     /** A take whose column is already in view needs no reminder, unless it got no note. */
     isOnScreen: (trackIndex: number) => boolean;
     ownerOf: (trackIndex: number) => Owner | null;
-    /** A pill in the top bar instead of the bar under the grid. */
+    /** In the top bar instead of floating over the tracks. */
     inline?: boolean;
   } = $props();
 
@@ -49,7 +49,7 @@
   });
 </script>
 
-<!-- Always there, at a fixed height: a bar that appears would push the whole grid. -->
+<!-- Always there, even empty: a screen reader only announces what changes in a region it already knows. -->
 <div class="bar" class:inline role="status">
   {#each shown.filter((t) => t.isEmpty || !isOnScreen(t.index)) as take (take.index)}
     {@const detail = takeDetail(take, times[take.index])}
@@ -71,25 +71,23 @@
 </div>
 
 <style>
+  /* Over the grid, not under it: a take that starts must neither push the clips nor cost them a row all night. */
   .bar {
-    flex: none;
+    position: absolute;
+    inset: auto 0 6px var(--tracks-x);
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: 8px;
-    height: 44px;
-    margin-top: 6px;
-    padding: 0 6px;
-    box-sizing: border-box;
-    border-radius: 6px;
-    background: var(--surface);
-    overflow: hidden;
+    gap: 6px;
     font-weight: 700;
+    pointer-events: none;
   }
   .bar.inline {
-    height: auto;
-    margin: 0;
-    padding: 0;
-    background: transparent;
+    position: static;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow: hidden;
   }
   .bar.inline:empty {
     display: none;
@@ -114,18 +112,19 @@
   .item {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 10px;
+    gap: 5px;
+    height: 28px;
+    padding: 0 8px;
     box-sizing: border-box;
     border: 2px solid var(--rec);
     border-radius: 6px;
     background: var(--rec);
     color: #fff;
     white-space: nowrap;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
   }
   .item.pending {
-    background: transparent;
+    background: var(--bg);
     color: var(--text);
   }
   .item.empty {

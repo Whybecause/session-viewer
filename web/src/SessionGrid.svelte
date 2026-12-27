@@ -252,6 +252,7 @@
   style:--row-h="{rowHeight}px"
   style:--columns="repeat({tracks.length}, {columnWidth}px)"
   style:--col-w="{columnWidth}px"
+  style:--tracks-x="{sceneWidth + GAP_PX}px"
   style:--beat={tempo ? `${60 / Math.min(tempo, MAX_BLINK_TEMPO)}s` : undefined}
   style:--rows={shownScenes.length}
 >
@@ -345,11 +346,10 @@
       </div>
     </div>
   </div>
+  {#if recBar.shown && !(landscape.current && !fullscreen.on)}
+    <RecordingBanner {tracks} {times} {recTakes} {isOnScreen} {ownerOf} />
+  {/if}
 </div>
-
-{#if recBar.shown && !(landscape.current && !fullscreen.on)}
-  <RecordingBanner {tracks} {times} {recTakes} {isOnScreen} {ownerOf} />
-{/if}
 
 {#if mine}
   <ControlsPanel controls={mine} landscape={landscape.current} />
@@ -426,6 +426,7 @@
   }
   .viewer {
     --header-h: 64px;
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
