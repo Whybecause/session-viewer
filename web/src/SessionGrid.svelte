@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isError, musicianIssues, spanIndexes } from "../../server/musicians.ts";
+  import { isError, musicianIssues } from "../../server/musicians.ts";
   import type { ControlsMessage, Musician, RecLengths, RecLengthWriter, RecTakes, SessionView, Settings, TrackTime, Transport } from "../../server/protocol.ts";
   import { ownValue } from "../../server/protocol.ts";
   import ControlsPanel from "./ControlsPanel.svelte";
@@ -114,14 +114,6 @@
     }),
   );
   const chainRowIndex = $derived(chainRow(chainCells.map((c) => c.index), recBands));
-  // The musician a track belongs to: the first whose view spans it.
-  const ownerOf = (index: number) => {
-    const owner = musicians.find((m) => {
-      const found = spanIndexes(trackNames, m.view);
-      return found !== null && index >= found.start && index <= found.end;
-    });
-    return owner ? { name: owner.name, color: musicianColors[owner.name] } : null;
-  };
   // By the column's centre: a sliver at the edge cannot be read, so its take still needs the reminder.
   const isOnScreen = (index: number) => {
     const centre = index * (columnWidth + GAP_PX) + columnWidth / 2;
@@ -225,7 +217,7 @@
   <div class="toolbar">
     <FamilyNav {tabs} active={viewFamily} mine={myFamily.name} onSelect={(name) => showFamily(name)} />
     {#if landscape.current && recBar.shown}
-      <RecordingBanner inline {tracks} {times} {recTakes} {isOnScreen} {ownerOf} />
+      <RecordingBanner inline {tracks} {times} {recTakes} {isOnScreen} />
     {/if}
     {#if toCheck > 0}
       {@const text = plural("grid.issues", toCheck)}
@@ -347,7 +339,7 @@
     </div>
   </div>
   {#if recBar.shown && !(landscape.current && !fullscreen.on)}
-    <RecordingBanner {tracks} {times} {recTakes} {isOnScreen} {ownerOf} />
+    <RecordingBanner {tracks} {times} {recTakes} {isOnScreen} />
   {/if}
 </div>
 

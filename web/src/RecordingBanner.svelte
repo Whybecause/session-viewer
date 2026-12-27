@@ -3,17 +3,11 @@
   import type { RecTakes, TrackTime, TrackView } from "../../server/protocol.ts";
   import { type HeldRecordingTrack, holdRecording, recordingTracks, takeDetail } from "./lib/recording.ts";
 
-  export interface Owner {
-    name: string;
-    color: string;
-  }
-
   let {
     tracks,
     times,
     recTakes,
     isOnScreen,
-    ownerOf,
     inline = false,
   }: {
     tracks: TrackView[];
@@ -21,7 +15,6 @@
     recTakes: RecTakes;
     /** A take whose column is already in view needs no reminder, unless it got no note. */
     isOnScreen: (trackIndex: number) => boolean;
-    ownerOf: (trackIndex: number) => Owner | null;
     /** In the top bar instead of floating over the tracks. */
     inline?: boolean;
   } = $props();
@@ -53,7 +46,6 @@
 <div class="bar" class:inline role="status">
   {#each shown.filter((t) => t.isEmpty || !isOnScreen(t.index)) as take (take.index)}
     {@const detail = takeDetail(take, times[take.index])}
-    {@const owner = ownerOf(take.index)}
     <span
       class="item"
       class:empty={take.isEmpty}
@@ -62,8 +54,7 @@
       class:stopping={take.recEnd === "stopping"}
     >
       <span class="dot" aria-hidden="true"></span>
-      {#if owner}<span class="owner" style:--owner={owner.color}>{owner.name}</span>{/if}
-      <span class="take">{take.name}</span>
+      <span>{take.name}</span>
       <!-- Out of the live region: the bar count changes every bar and would be read out each time. -->
       {#if detail}<span aria-hidden={!take.isEmpty}>· {detail}</span>{/if}
     </span>
@@ -91,23 +82,6 @@
   }
   .bar.inline:empty {
     display: none;
-  }
-  .owner {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-  }
-  .owner::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--owner);
-  }
-  .take {
-    font-weight: 600;
-    opacity: 0.9;
   }
   .item {
     display: inline-flex;
