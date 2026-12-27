@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { TimingWatcher } from "./live-time.ts";
 import { asSlot, buildWorld, deferred } from "./testing/fake-live.ts";
 
@@ -114,6 +114,17 @@ describe("TimingWatcher.setSongTimeNeeded", () => {
     timing.setSongTimeNeeded(true);
     await settle();
     expect(world.song.listenerCount("current_song_time")).toBe(0);
+  });
+
+  test("waits for Live instead of failing when a viewer comes before the connection", async () => {
+    const world = buildWorld();
+    const timing = new TimingWatcher({ ...world.ableton, song: world.song, isConnected: () => false } as never);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    timing.setSongTimeNeeded(true);
+    await settle();
+    expect(warn).not.toHaveBeenCalled();
+    expect(world.song.listenerCount("current_song_time")).toBe(0);
+    warn.mockRestore();
   });
 
   test("an attach still running at reset is detached rather than leaked", async () => {

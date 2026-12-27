@@ -99,9 +99,12 @@ export class TimingWatcher {
     await Promise.all(removers.map((remove) => remove().catch(() => undefined)));
   }
 
-  /** The song time feeds the transport and the launch countdowns: it is followed while a viewer is connected. */
+  /**
+   * The song time feeds the transport and the launch countdowns: it is followed while a viewer is connected.
+   * Before Live answers there is nothing to follow; the first load after the connection asks again.
+   */
   setSongTimeNeeded(needed: boolean): void {
-    const wanted = needed && this.active;
+    const wanted = needed && this.active && this.ableton.isConnected();
     if (wanted === this.songTimeWanted) return;
     this.songTimeWanted = wanted;
     this.songTimeQueue = this.songTimeQueue.then(() => this.syncSongTime()).catch((err) => {

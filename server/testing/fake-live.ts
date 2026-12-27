@@ -149,7 +149,7 @@ export function buildWorld(): FakeWorld {
   });
   const view = new FakeObject({ selected_scene: scenes[0] });
   Object.assign(song, { view });
-  return { ableton: { song } as unknown as Ableton, song, track, slots, volume, send, overdub, firstClip, view, scenes, returnTrack };
+  return { ableton: { song, isConnected: () => true } as unknown as Ableton, song, track, slots, volume, send, overdub, firstClip, view, scenes, returnTrack };
 }
 
 export const asSlot = (slot: FakeObject): ClipSlot => slot as unknown as ClipSlot;
