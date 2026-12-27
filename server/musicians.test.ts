@@ -156,11 +156,17 @@ describe("control issues", () => {
 });
 
 describe("control conflicts", () => {
-  test("flags a later musician who controls the same track with another rack or mode", () => {
+  test("flags a later musician who controls the same rack in another mode, not another rack of the track", () => {
     const alex: Musician = { ...musician("ALEX", "ALEX 1", "sax 2"), controls: [{ track: "ALEX 1", rack: "ALEX 1", mode: "chain" }] };
     const same: Musician = { ...musician("BEN", "BEN 1", "DRUMS"), controls: [{ track: "ALEX 1", rack: "ALEX 1", mode: "chain" }] };
-    const other: Musician = { ...musician("CAM", "BEN 1", "DRUMS"), controls: [{ track: "ALEX 1", rack: "ARP", mode: "chain" }] };
+    const other: Musician = {
+      ...musician("CAM", "BEN 1", "DRUMS"),
+      controls: [
+        { track: "ALEX 1", rack: "ALEX 1", mode: "rack" },
+        { track: "ALEX 1", rack: "ARP", mode: "rack" },
+      ],
+    };
     const conflicts = musicianIssues(names, [alex, same, other]).filter((i) => i.kind === "control_conflict");
-    expect(conflicts).toEqual([{ kind: "control_conflict", musician: "CAM", track: "ALEX 1", owner: "ALEX" }]);
+    expect(conflicts).toEqual([{ kind: "control_conflict", musician: "CAM", track: "ALEX 1", rack: "ALEX 1", owner: "ALEX" }]);
   });
 });

@@ -2,11 +2,11 @@
   import { t } from "./lib/i18n.ts";
   import { chainLabel } from "./lib/chain-label.ts";
   import type { MyControls } from "./lib/controls.ts";
+  import { MACRO_MAX } from "../../server/protocol.ts";
 
   let { controls, landscape }: { controls: MyControls; landscape: boolean } = $props();
 
   const MACRO_COUNT = 8;
-  const MACRO_MAX = 127;
   const FLASH_MS = 1500;
 
   const panel = $derived(controls.panel);
@@ -43,7 +43,7 @@
         {#if macro}
           <span class="name" title={macro.overridden ? t("musician.macroOverridden", { name: macro.name }) : macro.name}>{macro.name}</span>
           <span class="meter" aria-hidden="true"><span class="level" style:width="{(macro.value / MACRO_MAX) * 100}%"></span></span>
-          <span class="value">{macro.value}</span>
+          <span class="value">{macro.text ?? macro.value}</span>
         {/if}
       </li>
     {/each}
@@ -88,16 +88,14 @@
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .macro {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "name value"
-      "meter meter";
-    align-items: center;
-    gap: 3px 4px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     height: 36px;
-    padding: 4px 6px;
+    padding: 3px 6px 0;
     box-sizing: border-box;
+    line-height: 14px;
+    overflow: hidden;
     border-radius: 4px;
     background: var(--surface-2);
     transition: background-color 0.4s ease-out;
@@ -115,7 +113,6 @@
     box-shadow: inset 0 0 0 1px var(--setting);
   }
   .name {
-    grid-area: name;
     overflow: hidden;
     font-size: 12px;
     font-weight: 600;
@@ -123,15 +120,16 @@
     white-space: nowrap;
   }
   .value {
-    grid-area: value;
     font-family: var(--font-mono);
     font-size: 11px;
+    text-align: right;
+    white-space: nowrap;
     opacity: 0.8;
   }
   .meter {
-    grid-area: meter;
-    height: 4px;
-    border-radius: 2px;
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
     background: var(--line);
     overflow: hidden;
   }

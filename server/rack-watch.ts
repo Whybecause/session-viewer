@@ -5,7 +5,8 @@ import type { RackDevice } from "ableton-js/ns/rack-device";
 import { type Generation, type Remover, keep } from "./live-generation.ts";
 import { activeChain, innerRack, playedMacros } from "./live-racks.ts";
 import { type TrackData, warnRead } from "./live-read.ts";
-import type { ActiveChain, ControlPanel, MacroView } from "./protocol.ts";
+import { followText } from "./macro-text.ts";
+import { type ActiveChain, type ControlPanel, MACRO_MAX, type MacroView } from "./protocol.ts";
 import type { ControlsSink, MacroFlagTarget, RackTarget } from "./rack-controls.ts";
 import { updateTrack } from "./session-state.ts";
 
@@ -14,7 +15,7 @@ export const LAUNCH_GRACE_MS = 200;
 // A turned knob overrides the macro's automation, but Live may report the value just before the override.
 export const OVERRIDE_SETTLE_MS = 50;
 // A macro switch is on at the top of its range.
-export const MACRO_ON = 127;
+export const MACRO_ON = MACRO_MAX;
 
 export interface RackWatchContext {
   scheduleReload(): void;
@@ -29,7 +30,7 @@ const toMacros = (params: readonly DeviceParameter[]): MacroView[] =>
   params.map((p) => ({ name: p.raw.name, value: Math.round(p.raw.value) }));
 
 /**
- * Follows the names and values of a rack's macros 1-8. onTouch fires for a value change only, never for the
+ * Follows the names, values and texts of a rack's macros 1-8. onTouch fires for a value change only, never for the
  * initial read, and shares the value listener: one subscription per parameter keeps Live's notifications simple.
  */
 async function watchMacros(
@@ -42,18 +43,20 @@ async function watchMacros(
 ): Promise<void> {
   let macros = toMacros(params);
   const set = (k: number, patch: Partial<MacroView>) => {
-    const { name, value } = { ...macros[k], ...patch };
-    if (name === macros[k].name && value === macros[k].value) return;
-    macros = macros.map((m, i) => (i === k ? { name, value } : m));
+    const { name, value, text } = { ...macros[k], ...patch };
+    if (name === macros[k].name && value === macros[k].value && text === macros[k].text) return;
+    macros = macros.map((m, i) => (i === k ? { name, value, text } : m));
     if (isLive()) onChange(macros);
   };
   const label = `rack ${rack.raw.name} macro`;
+  const askText = params.map((p, k) => followText(isLive, p, `${label} ${k + 1} text`, (text) => set(k, { text })));
   await Promise.all(
     params.flatMap((p, k) => [
       keep(
         isLive,
         p.addListener("value", (value) => {
           set(k, { value: Math.round(value) });
+          askText[k](value);
           if (isLive()) onTouch?.(k + 1);
         }),
         `${label} ${k + 1} value`,
@@ -67,6 +70,7 @@ async function watchMacros(
   if (!isLive()) return;
   macros = toMacros(fresh);
   onChange(macros);
+  fresh.forEach((p, k) => askText[k](p.raw.value));
 }
 
 /** Touch-only listeners: in chain mode the panel shows the inner rack, the outer macros only say which knob moved. */
@@ -250,7 +254,7 @@ async function watchRack(
       if (g.isLive()) ctx.controls.setPanel(flagged());
     },
     touch: (macro) => {
-      if (g.isLive()) ctx.controls.touch(musicians, track, macro);
+      if (g.isLive()) ctx.controls.touch(musicians, track, target.rack, macro);
     },
   };
   const played = playedMacros(params);

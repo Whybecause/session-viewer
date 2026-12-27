@@ -13,7 +13,7 @@ import { cueSpan, rememberIndexes } from "./musicians.ts";
 import { migrateRecSpans } from "./rec-migration.ts";
 import { settingsLocation, withLockOf, type SettingsLocation } from "./project-settings.ts";
 import { isAllowedUpgrade } from "./origin.ts";
-import { ControlsState, rackTargets } from "./rack-controls.ts";
+import { ControlsState, chosenRacks, rackTargets } from "./rack-controls.ts";
 import type {
   NoticeMessage,
   RejectionReason,
@@ -307,6 +307,11 @@ const settingsHooks: SettingsHooks = {
   racks: () => rackTargets(store.current),
   chainMacro: () => store.current.chainMacro,
   controls,
+  onClipLaunch: (clipName) => {
+    for (const { musician, track, rack } of chosenRacks(clipName, store.current.musicians)) {
+      controls.touch([musician], track, rack, null);
+    }
+  },
 };
 const live = IS_DEMO ? watchDemo(onLiveChange, settingsHooks) : watchLive(onLiveChange, settingsHooks, useSettingsOf);
 

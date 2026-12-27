@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Generation } from "./live-generation.ts";
 import { TimingWatcher } from "./live-time.ts";
 import { type WatchContext, watchSession } from "./live-watch.ts";
-import type { ControlPanel } from "./protocol.ts";
+import { type ControlPanel, panelKey } from "./protocol.ts";
 import { type ControlsSink, type RackTarget } from "./rack-controls.ts";
 import { LAUNCH_GRACE_MS, OVERRIDE_SETTLE_MS } from "./rack-watch.ts";
 import { EMPTY_SESSION, type SessionModel } from "./session-state.ts";
@@ -11,6 +11,7 @@ import { type FakeObject, type FakeRack, type FakeWorld, buildWorld, makeRack } 
 interface Touch {
   musicians: readonly string[];
   track: string;
+  rack: string;
   macro: number | null;
 }
 
@@ -19,14 +20,15 @@ function harness(world: FakeWorld, targets: RackTarget[], chainMacro = 16) {
   let model: SessionModel = EMPTY_SESSION;
   let panels: Record<string, ControlPanel> = {};
   const touches: Touch[] = [];
+  const launched: string[] = [];
   const controls: ControlsSink = {
     reset: () => {
       panels = {};
     },
     setPanel: (panel) => {
-      panels = { ...panels, [panel.track]: panel };
+      panels = { ...panels, [panelKey(panel)]: panel };
     },
-    touch: (musicians, track, macro) => touches.push({ musicians, track, macro }),
+    touch: (musicians, track, rack, macro) => touches.push({ musicians, track, rack, macro }),
   };
   const ctx: WatchContext = {
     ableton: world.ableton,
@@ -38,6 +40,7 @@ function harness(world: FakeWorld, targets: RackTarget[], chainMacro = 16) {
     signalSend: () => null,
     racks: () => targets,
     chainMacro: () => chainMacro,
+    onClipLaunch: (name) => launched.push(name),
     controls,
   };
   const generation = new Generation(++currentId, () => currentId, (update) => {
@@ -47,8 +50,9 @@ function harness(world: FakeWorld, targets: RackTarget[], chainMacro = 16) {
     ctx,
     generation,
     model: () => model,
-    panel: (track = "bass 1") => panels[track],
+    panel: (track = "bass 1", rack = "BASS") => panels[panelKey({ track, rack })],
     touches,
+    launched,
     supersede: () => {
       currentId += 1;
     },
@@ -110,6 +114,18 @@ describe("rack mode", () => {
     expect(h.panel()?.chain).toBeUndefined();
   });
 
+  test("shows Live's text for a macro that has one, and follows it", async () => {
+    const { world, rack } = chainWorld();
+    rack.params[1].props.textOf = (value: number) => (value < 64 ? "1/4" : "1/8");
+    const h = harness(world, [target({ mode: "rack" })]);
+    await watchSession(h.generation, h.ctx);
+
+    await eventually(() => expect(h.panel()?.macros[0]).toEqual({ name: "BASS m1", value: 10, text: "1/4" }));
+    rack.params[1].emit("value", 88);
+    await eventually(() => expect(h.panel()?.macros[0]).toEqual({ name: "BASS m1", value: 88, text: "1/8" }));
+    expect(h.panel()?.macros[1].text).toBeUndefined();
+  });
+
   test("a value that rounds to the one shown does not publish the panel again", async () => {
     const { world, rack } = chainWorld();
     const h = harness(world, [target({ mode: "rack" })]);
@@ -120,13 +136,30 @@ describe("rack mode", () => {
     expect(h.panel()).toBe(shown);
   });
 
+  test("a second rack on the track has its own panel, and its knobs move the focus to it", async () => {
+    const { world, rack } = chainWorld();
+    const arp = makeRack("ARP");
+    world.track.props.devices = [arp.device, ...(world.track.props.devices as FakeObject[])];
+    const h = harness(world, [target({ mode: "chain" }), target({ rack: "ARP", mode: "rack" })]);
+    await watchSession(h.generation, h.ctx);
+
+    expect(names(h.panel("bass 1", "BASS"))?.[0]).toBe("ACID m1");
+    expect(names(h.panel("bass 1", "ARP"))?.[0]).toBe("ARP m1");
+    arp.params[2].emit("value", 40);
+    rack.params[1].emit("value", 12);
+    expect(h.touches).toEqual([
+      { musicians: ["ALEX"], track: "bass 1", rack: "ARP", macro: 2 },
+      { musicians: ["ALEX"], track: "bass 1", rack: "BASS", macro: 1 },
+    ]);
+  });
+
   test("a turned knob moves the focus of the rack's musicians to that macro", async () => {
     const { world, rack } = chainWorld();
     const h = harness(world, [target({ mode: "rack" })]);
     await watchSession(h.generation, h.ctx);
 
     rack.params[3].emit("value", 5);
-    expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", macro: 3 }]);
+    expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", rack: "BASS", macro: 3 }]);
   });
 });
 
@@ -151,7 +184,7 @@ describe("automation", () => {
 
     rack.params[1].emit("value", 40);
     rack.params[1].emit("automation_state", "overridden");
-    await eventually(() => expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", macro: 1 }]));
+    await eventually(() => expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", rack: "BASS", macro: 1 }]));
     rack.params[1].emit("value", 41);
     expect(h.touches).toHaveLength(2);
   });
@@ -207,7 +240,7 @@ describe("chain mode", () => {
     acid.params[1].emit("value", 30);
     expect(h.touches).toEqual([]);
     rack.params[1].emit("value", 30);
-    expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", macro: 1 }]);
+    expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", rack: "BASS", macro: 1 }]);
   });
 
   test("a chain change moves the focus once the launch grace has passed", async () => {
@@ -217,7 +250,7 @@ describe("chain mode", () => {
 
     rack.params[16].emit("value", 2);
     expect(h.touches).toEqual([]);
-    await eventually(() => expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", macro: null }]));
+    await eventually(() => expect(h.touches).toEqual([{ musicians: ["ALEX"], track: "bass 1", rack: "BASS", macro: null }]));
   });
 
   test.each([
@@ -344,5 +377,35 @@ describe("macro flags", () => {
     const h = harness(world, [flagged(1)]);
     await watchSession(h.generation, h.ctx);
     expect(h.panel()).toBeUndefined();
+  });
+});
+
+describe("clip launches", () => {
+  test("a launch is reported once, whether Live says fired then playing, or only playing", async () => {
+    const { world } = chainWorld();
+    const h = harness(world, []);
+    await watchSession(h.generation, h.ctx);
+
+    world.track.emit("fired_slot_index", 0);
+    world.track.emit("fired_slot_index", -1);
+    world.track.emit("playing_slot_index", 0);
+    expect(h.launched).toEqual(["Riff"]);
+    world.track.emit("playing_slot_index", -2);
+    world.track.emit("playing_slot_index", 0);
+    expect(h.launched).toEqual(["Riff", "Riff"]);
+  });
+
+  test("a clip fired again while it plays is reported, an empty slot or an outdated load is not", async () => {
+    const { world } = chainWorld();
+    const h = harness(world, []);
+    await watchSession(h.generation, h.ctx);
+
+    world.track.emit("playing_slot_index", 0);
+    world.track.emit("fired_slot_index", 0);
+    expect(h.launched).toEqual(["Riff", "Riff"]);
+    world.track.emit("fired_slot_index", 1);
+    h.supersede();
+    world.track.emit("fired_slot_index", 0);
+    expect(h.launched).toHaveLength(2);
   });
 });

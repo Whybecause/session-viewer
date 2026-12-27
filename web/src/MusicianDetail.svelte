@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t, plural } from "./lib/i18n.ts";
   import { isError, recSpan, spanIndexes, type MusicianIssue } from "../../server/musicians.ts";
-  import { MAX_CONTROLS, type ControlMode, type Musician, type RackControl, type TrackSpan } from "../../server/protocol.ts";
+  import { MAX_CONTROLS, sameRack, type ControlMode, type Musician, type RackControl, type TrackSpan } from "../../server/protocol.ts";
   import { describeIssue } from "./lib/musician-issues.ts";
   import { sendChoices } from "./lib/sends.ts";
   import Segmented from "./Segmented.svelte";
@@ -68,10 +68,11 @@
     const choices = racks.map((name) => ({ value: name, label: name }));
     return racks.includes(control.rack) ? choices : [{ value: control.rack, label: t("musician.trackNotFound", { name: control.rack }) }, ...choices];
   };
-  // The rack named like the track is the usual one ("ALEX 1" on ALEX 1), else the track's first rack.
-  const defaultRack = (track: string) => {
+  // The rack named like the track is the usual one ("ALEX 1" on ALEX 1), else the first one not listed yet.
+  const defaultRack = (track: string, others: readonly RackControl[]) => {
     const racks = racksOf(track);
-    return racks.includes(track) ? track : (racks[0] ?? track);
+    const free = racks.filter((name) => !others.some((c) => sameRack(c, { track, rack: name })));
+    return free.includes(track) ? track : (free[0] ?? racks[0] ?? track);
   };
   const MODES = $derived([
     { value: "chain", label: t("musician.modeChainActive") },
@@ -86,7 +87,7 @@
   function addControl() {
     const used = new Set(controls.map((c) => c.track));
     const track = viewTracks.find((name) => !used.has(name) && racksOf(name).length > 0) ?? musician.view.first;
-    setControls([...controls, { track, rack: defaultRack(track), mode: "chain" }]);
+    setControls([...controls, { track, rack: defaultRack(track, controls), mode: "chain" }]);
   }
 
   function setCueSend(send: string) {
@@ -261,7 +262,7 @@
               options={tracksWith(control.track)}
               value={control.track}
               invalid={!trackNames.includes(control.track)}
-              onchange={(track) => setControl(ci, { track, rack: defaultRack(track) })}
+              onchange={(track) => setControl(ci, { track, rack: defaultRack(track, controls.filter((_, i) => i !== ci)) })}
             />
           </div>
           <div class="pick">

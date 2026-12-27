@@ -21,6 +21,7 @@ import {
   type RackControl,
   type Settings,
   type TrackSpan,
+  sameRack,
 } from "./protocol.ts";
 
 const MAX_SCENE = 9999;
@@ -90,13 +91,13 @@ const rackControl = (input: unknown): RackControl | null =>
     ? { track: input.track, rack: input.rack, mode: input.mode }
     : null;
 
-/** One control per track: the panel of a track shows a single rack. undefined = invalid in strict mode. */
+/** A rack is listed once per musician. undefined = invalid in strict mode. */
 function rackControls(input: unknown, strict: boolean): RackControl[] | undefined {
   if (input === undefined || input === null) return [];
   if (!Array.isArray(input) || (strict && input.length > MAX_CONTROLS)) return undefined;
   const parsed = input.map(rackControl);
   const valid = parsed.filter((c): c is RackControl => c !== null);
-  const unique = valid.filter((c, i) => valid.findIndex((other) => other.track === c.track) === i);
+  const unique = valid.filter((c, i) => valid.findIndex((other) => sameRack(other, c)) === i);
   if (strict && unique.length !== input.length) return undefined;
   return unique.slice(0, MAX_CONTROLS);
 }

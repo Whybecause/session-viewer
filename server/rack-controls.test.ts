@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Musician } from "./protocol.ts";
-import { ControlsState, rackTargets } from "./rack-controls.ts";
+import { type Musician, panelKey } from "./protocol.ts";
+import { ControlsState, chosenRacks, rackTargets } from "./rack-controls.ts";
 
 const view = { first: "ALEX 1", last: "ALEX 4" };
 const alex: Musician = {
@@ -31,12 +31,19 @@ describe("rackTargets", () => {
     ]);
   });
 
-  test("a second musician on the same rack shares its panel; on another rack of that track, the first one wins", () => {
+  test("a second musician on the same rack shares its panel; another rack of that track has its own", () => {
     const ben: Musician = { name: "BEN", view, cue: null, controls: [{ track: "ALEX 1", rack: "ALEX 1", mode: "rack" }] };
     const max: Musician = { name: "CAM", view, cue: null, controls: [{ track: "ALEX 1", rack: "ARP", mode: "rack" }] };
     const [first, ...others] = rackTargets({ musicians: [alex, ben, max], chainLabels: {}, macroFlags: {} });
     expect(first).toEqual({ track: "ALEX 1", rack: "ALEX 1", label: false, mode: "chain", musicians: ["ALEX", "BEN"], flags: [] });
-    expect(others.some((t) => t.rack === "ARP")).toBe(false);
+    expect(others.find((t) => t.rack === "ARP")).toEqual({
+      track: "ALEX 1",
+      rack: "ARP",
+      label: false,
+      mode: "rack",
+      musicians: ["CAM"],
+      flags: [],
+    });
   });
 
   test("macro flags on one rack share a target; on a rack already followed they join it", () => {
@@ -62,20 +69,71 @@ describe("rackTargets", () => {
   });
 });
 
+describe("chosenRacks", () => {
+  const arp = { track: "ALEX 1", rack: "ARP", mode: "rack" as const };
+  const withArp: Musician = { ...alex, controls: [...(alex.controls ?? []), arp] };
+  const ben: Musician = {
+    name: "BEN",
+    view,
+    cue: null,
+    controls: [arp, { track: "ALEX 1", rack: "ALEX 1", mode: "chain" }, { track: "BEN 4", rack: "BEN 4", mode: "rack" }],
+  };
+  const band = [ben, withArp];
+
+  test("gives the first rack of the chosen track, whatever else the clip does", () => {
+    const name = '[ALEX_1_SEL] %ALEX% = "ALEX 1"; %ALEX_CLIPS% = "ALEX 4"; REC_SELECT ALEX TRACK "ALEX 4"';
+    expect(chosenRacks(name, band)).toEqual([{ musician: "ALEX", track: "ALEX 1", rack: "ALEX 1" }]);
+  });
+
+  test("follows each musician's own order on a track they share", () => {
+    expect(chosenRacks('%BEN% = "ALEX 1"', band)).toEqual([{ musician: "BEN", track: "ALEX 1", rack: "ARP" }]);
+  });
+
+  test("one clip can choose for several musicians, over several lines", () => {
+    expect(chosenRacks('[INIT]\n%alex% = "ALEX 4";\n%BEN% = "BEN 4";', band)).toEqual([
+      { musician: "ALEX", track: "ALEX 4", rack: "DRUMS" },
+      { musician: "BEN", track: "BEN 4", rack: "BEN 4" },
+    ]);
+  });
+
+  test("ignores a clip that only uses the variable, a track they do not control, and plain names", () => {
+    expect(chosenRacks("[ALEX_ARP] TRACK_ARP %ALEX%", band)).toEqual([]);
+    expect(chosenRacks('%ALEX% = "ALEX 2"', band)).toEqual([]);
+    expect(chosenRacks('%ALEX% = "BEN 4"', band)).toEqual([]);
+    expect(chosenRacks("Riff", band)).toEqual([]);
+  });
+});
+
 describe("ControlsState", () => {
   test("a musician starts on their first control, then follows touches", () => {
     const onChange = vi.fn();
     const state = new ControlsState(onChange);
-    expect(state.message([alex]).focus).toEqual({ ALEX: { track: "ALEX 1", macro: null, touch: 0 } });
+    expect(state.message([alex]).focus).toEqual({ ALEX: { track: "ALEX 1", rack: "ALEX 1", macro: null, touch: 0 } });
 
-    state.touch(["ALEX"], "ALEX 4", 3);
-    expect(state.message([alex]).focus.ALEX).toEqual({ track: "ALEX 4", macro: 3, touch: 1 });
+    state.touch(["ALEX"], "ALEX 4", "DRUMS", 3);
+    expect(state.message([alex]).focus.ALEX).toEqual({ track: "ALEX 4", rack: "DRUMS", macro: 3, touch: 1 });
     expect(onChange).toHaveBeenCalled();
+  });
+
+  test("two racks of one track keep their own panel, and a touch says which one to show", () => {
+    const state = new ControlsState(() => undefined);
+    const arp = { track: "ALEX 1", rack: "ARP", mode: "rack" as const };
+    const both = { ...alex, controls: [...(alex.controls ?? []), arp] };
+    const sound = { track: "ALEX 1", rack: "ALEX 1", macros: [{ name: "Cutoff", value: 1 }] };
+    const rate = { track: "ALEX 1", rack: "ARP", macros: [{ name: "Rate", value: 88 }] };
+    state.setPanel(sound);
+    state.setPanel(rate);
+    state.touch(["ALEX"], "ALEX 1", "ARP", 1);
+
+    const { panels, focus } = state.message([both]);
+    expect(panels).toEqual({ [panelKey(sound)]: sound, [panelKey(rate)]: rate });
+    expect(focus.ALEX).toEqual({ track: "ALEX 1", rack: "ARP", macro: 1, touch: 1 });
+    expect(state.message([alex]).focus.ALEX.rack).toBe("ALEX 1");
   });
 
   test("a focus on a track the musician no longer controls falls back to their first control", () => {
     const state = new ControlsState(() => undefined);
-    state.touch(["ALEX"], "ALEX 4", 1);
+    state.touch(["ALEX"], "ALEX 4", "DRUMS", 1);
     const withoutDrums = { ...alex, controls: alex.controls?.slice(0, 1) };
     expect(state.message([withoutDrums]).focus.ALEX.track).toBe("ALEX 1");
   });
@@ -87,7 +145,7 @@ describe("ControlsState", () => {
     expect(state.message([ben])).toEqual({
       type: "controls",
       full: true,
-      panels: { "ALEX 4": { track: "ALEX 4", rack: "DRUMS", macros: [] } },
+      panels: { [panelKey({ track: "ALEX 4", rack: "DRUMS" })]: { track: "ALEX 4", rack: "DRUMS", macros: [] } },
       focus: {},
     });
     state.reset();
@@ -100,11 +158,11 @@ describe("ControlsState", () => {
     const keys = { track: "ALEX 1", rack: "ALEX 1", macros: [] };
     state.setPanel(drums);
     state.setPanel(keys);
-    expect(state.takeChanges([alex])).toMatchObject({ full: true, panels: { "ALEX 4": drums, "ALEX 1": keys } });
+    expect(state.takeChanges([alex])).toMatchObject({ full: true, panels: { [panelKey(drums)]: drums, [panelKey(keys)]: keys } });
 
     const moved = { ...drums, macros: [{ name: "LC", value: 64 }] };
     state.setPanel(moved);
-    expect(state.takeChanges([alex])).toMatchObject({ full: false, panels: { "ALEX 4": moved } });
+    expect(state.takeChanges([alex])).toMatchObject({ full: false, panels: { [panelKey(drums)]: moved } });
     expect(state.takeChanges([alex]).panels).toEqual({});
 
     state.reset();

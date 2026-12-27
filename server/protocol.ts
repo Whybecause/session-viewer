@@ -264,10 +264,14 @@ export interface RecLengthsMessage {
   recLengths: RecLengths;
 }
 
+export const MACRO_MAX = 127;
+
 export interface MacroView {
   name: string;
   /** 0-127, rounded: a knob sweep would otherwise send every fraction. */
   value: number;
+  /** What Live shows for that value ("1/8", "55.4 Hz"); absent when it is the number itself. */
+  text?: string;
   /** Its automation was overridden by a knob and no longer plays until Live's Re-Enable Automation. */
   overridden?: true;
 }
@@ -281,8 +285,14 @@ export interface ControlPanel {
   macros: MacroView[];
 }
 
+/** What identifies a panel: a track can have several, one per rack (its sounds, its arpeggiator). */
+export type RackRef = Pick<RackControl, "track" | "rack">;
+export const sameRack = (a: RackRef, b: RackRef): boolean => a.track === b.track && a.rack === b.rack;
+export const panelKey = ({ track, rack }: RackRef): string => JSON.stringify([track, rack]);
+
 export interface ControlFocus {
   track: string;
+  rack: string;
   /** 1-8: the knob just turned; null when the focus came from a chain change. */
   macro: number | null;
   /** Bumped at each touch, so a phone flashes the macro again without comparing clocks with the server. */
@@ -293,7 +303,7 @@ export interface ControlsMessage {
   type: "controls";
   /** false: only the panels that changed, merged into those the phone has; true: every panel, replacing them. */
   full: boolean;
-  /** Keyed by track name. */
+  /** Keyed by panelKey. */
   panels: Record<string, ControlPanel>;
   /** Keyed by musician name. */
   focus: Record<string, ControlFocus>;

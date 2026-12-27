@@ -36,6 +36,12 @@ export class FakeObject {
     return Promise.resolve((this.props.notes as unknown[] | undefined) ?? []);
   }
 
+  /** str_for_value, the only raw command used: the bare number, or what `props.textOf` makes of it. */
+  sendCommand(_name: string, [value]: number[]): Promise<string> {
+    const textOf = this.props.textOf as ((value: number) => string | Promise<string>) | undefined;
+    return Promise.resolve(textOf ? textOf(value) : String(Math.round(value)));
+  }
+
   emit(prop: string, value: unknown): void {
     this.props[prop] = value;
     for (const listener of this.listeners.get(prop) ?? []) listener(value);

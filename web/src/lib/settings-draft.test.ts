@@ -64,9 +64,11 @@ describe("draftError", () => {
     expect(draftError({ ...base, musicians: [{ ...alex, name: " " }] }, 10)).toContain("Every musician needs a name");
     expect(draftError({ ...base, musicians: [alex, { ...ben, name: "ALEX" }] }, 10)).toContain("Two musicians are called “ALEX”");
     const control = { track: "ALEX 1", rack: "ALEX 1", mode: "chain" as const };
-    expect(draftError({ ...base, musicians: [{ ...alex, controls: [control, control] }] }, 10)).toContain(
-      "ALEX has two racks on track “ALEX 1”",
+    expect(draftError({ ...base, musicians: [{ ...alex, controls: [control, { ...control, mode: "rack" as const }] }] }, 10)).toContain(
+      "ALEX has rack “ALEX 1” of track “ALEX 1” twice",
     );
+    const arp = { ...control, rack: "ARP" };
+    expect(draftError({ ...base, musicians: [{ ...alex, controls: [control, arp] }] }, 10)).toBeNull();
   });
 });
 

@@ -53,6 +53,8 @@ export interface WatchContext {
   /** Rack macro, 1-16, that selects the chain, read at each load. */
   chainMacro(): number;
   controls: ControlsSink;
+  /** Once per launch of a clip, on any track. */
+  onClipLaunch(clipName: string): void;
 }
 
 /** Restarts the position watcher when the clip in the playing slot appears, changes or stops recording. */
@@ -242,15 +244,29 @@ interface TrackHandlers {
 
 function trackHandlers(g: Generation, ctx: WatchContext, ti: number, slots: ClipSlot[]): TrackHandlers {
   const set = (patch: Partial<TrackModel>) => g.commit((m) => updateTrack(m, ti, patch));
+  // A quantized launch is reported twice, up to a bar apart; a launch Live starts at once may only be seen playing.
+  let announced = -1;
+  const announce = (si: number) => {
+    const name = ctx.model().tracks[ti]?.clips[si]?.name;
+    if (name && g.isLive()) ctx.onClipLaunch(name);
+  };
   return {
     onPlaying: (playingSlot) => {
       set({ playingSlot });
-      if (playingSlot >= 0) g.launches.set(ti, Date.now());
+      if (playingSlot >= 0) {
+        g.launches.set(ti, Date.now());
+        if (playingSlot !== announced) announce(playingSlot);
+        announced = -1;
+      }
       if (g.isLive()) void ctx.timing.watchPlaying(ti, slots[playingSlot] ?? null, g.isLive);
     },
     onFired: (firedSlot) => {
       set({ firedSlot });
-      if (firedSlot >= 0) g.launches.set(ti, Date.now());
+      if (firedSlot >= 0) {
+        g.launches.set(ti, Date.now());
+        announce(firedSlot);
+        announced = firedSlot;
+      }
       if (firedSlot >= 0 && slots[firedSlot] && g.isLive()) void readLaunchInfo(g, ti, firedSlot, slots[firedSlot]);
     },
   };

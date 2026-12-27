@@ -23,7 +23,7 @@ export function describeIssue(issue: MusicianIssue, musician: string): string {
     case "control_missing_track":
       return t("settings.racksTrackMissing", { track: issue.track });
     case "control_conflict":
-      return t("settings.racksConflict", { track: issue.track, owner: issue.owner });
+      return t("settings.racksConflict", { rack: issue.rack, track: issue.track, owner: issue.owner });
     case "control_missing_rack":
       return t("settings.racksRackMissing", { rack: issue.rack, track: issue.track });
     case "unassigned":

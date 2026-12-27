@@ -1,5 +1,5 @@
 import { t } from "./i18n.ts";
-import { isRecFileStem, type DisplaySettings, type DisplaySettingsPatch } from "../../../server/protocol.ts";
+import { isRecFileStem, sameRack, type DisplaySettings, type DisplaySettingsPatch } from "../../../server/protocol.ts";
 
 /** What the save bar holds back; concert mode is sent on its own, as soon as it is switched. */
 export type SharedDraft = Omit<DisplaySettings, "locked">;
@@ -31,9 +31,9 @@ export function draftError({ startScene, musicians }: SharedDraft, sceneCount: n
   const repeated = names.find((n, i) => names.indexOf(n) !== i);
   if (repeated) return t("settings.twoDuplicateNames", { name: repeated });
   for (const m of musicians) {
-    const tracks = (m.controls ?? []).map((c) => c.track);
-    const twice = tracks.find((t, i) => tracks.indexOf(t) !== i);
-    if (twice) return t("settings.twoRacksOnTrack", { musician: m.name, track: twice });
+    const controls = m.controls ?? [];
+    const twice = controls.find((c, i) => controls.findIndex((o) => sameRack(o, c)) !== i);
+    if (twice) return t("settings.sameRackTwice", { musician: m.name, rack: twice.rack, track: twice.track });
   }
   return null;
 }

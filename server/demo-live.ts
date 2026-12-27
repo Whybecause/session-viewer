@@ -106,8 +106,9 @@ const SETTINGS: Settings = {
 
 const MACRO_NAMES = ["Cutoff", "Reso", "Attack", "Release", "Chorus", "Reverb", "Drive", "Level"];
 const MACRO_VALUES = [92, 40, 18, 74, 55, 30, 0, 100];
+const MACRO_TEXTS = ["1.92 kHz", undefined, "12.4 ms", "1.38 s", undefined, "24 %", undefined, "-3.0 dB"];
 
-const MACROS: MacroView[] = MACRO_NAMES.map((name, i) => ({ name, value: MACRO_VALUES[i] }));
+const MACROS: MacroView[] = MACRO_NAMES.map((name, i) => ({ name, value: MACRO_VALUES[i], text: MACRO_TEXTS[i] }));
 
 /** Writes the settings and rec lengths the demo starts from, replacing the previous run's. */
 export async function seedDemoData(dir: string): Promise<void> {

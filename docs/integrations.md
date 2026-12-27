@@ -94,6 +94,9 @@ matched by name.
 For a "chain" control, the knobs panel shows macros 1 to 8 of the **first rack inside the active chain**. The app cannot
 see what a macro is mapped to, so name those inner macros after what they do.
 
+A track can have several racks in a musician's list, for example its sounds and an arpeggiator. The panel shows the rack
+of the last knob turned. A macro mapped to one parameter reads as in Live ("1/8", "55.4 Hz"), otherwise from 0 to 127.
+
 ## Clips that recall a chain
 
 A clip named like this shows its chain name on the clip itself:
@@ -107,6 +110,18 @@ ClyphX Pro action that sets macro 16 (bank 2, parameter 8) when the clip launche
 
 A change of the chain macro within 200 ms of a clip launch on that track does not move the musician's focus on the
 phone: it is the clip recalling its chain, not the musician turning a knob.
+
+## Clips that choose a musician's track
+
+When a clip with this in its name launches, on any track, the panel of the musician "Ben" switches to "Ben 2" without
+waiting for a knob:
+
+```
+%Ben% = "Ben 2"
+```
+
+It is how a ClyphX Pro X-Clip sets a variable, named here like the musician (letters, digits and `_` only, any case).
+The panel shows the first rack of that track in the musician's list. A track that is not in the list is ignored.
 
 ## Cue
 

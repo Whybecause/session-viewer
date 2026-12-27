@@ -54,7 +54,7 @@ function viewerSwitch(
 }
 
 /** What the watchers read from the settings and where the rack panels go. */
-export type SettingsHooks = Pick<WatchContext, "cueSends" | "signalSend" | "racks" | "chainMacro" | "controls">;
+export type SettingsHooks = Pick<WatchContext, "cueSends" | "signalSend" | "racks" | "chainMacro" | "controls" | "onClipLaunch">;
 
 // ableton-js reports a plugin/library version mismatch only through its logger; its other warnings repeat while Live is closed.
 const logger = {

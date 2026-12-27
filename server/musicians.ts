@@ -1,4 +1,4 @@
-import type { Musician, MusicianView, TrackSpan } from "./protocol.ts";
+import { type Musician, type MusicianView, type TrackSpan, sameRack } from "./protocol.ts";
 
 export type SpanTarget = "view" | "cue" | "rec";
 
@@ -9,7 +9,7 @@ export type MusicianIssue =
   | { kind: "cue_overlap"; musicians: [string, string] }
   | { kind: "control_missing_track"; musician: string; track: string }
   | { kind: "control_missing_rack"; musician: string; track: string; rack: string }
-  | { kind: "control_conflict"; musician: string; track: string; owner: string }
+  | { kind: "control_conflict"; musician: string; track: string; rack: string; owner: string }
   | { kind: "unassigned"; tracks: string[] };
 
 export const isError = (issue: MusicianIssue): boolean => issue.kind !== "unassigned";
@@ -85,14 +85,14 @@ function controlIssues(
   });
 }
 
-/** A track shows one panel: the first musician to control it sets its rack and mode, a different choice is ignored. */
+/** A rack shows one panel: the first musician to control it sets its mode, a different choice is ignored. */
 function controlConflicts(musicians: readonly Musician[]): MusicianIssue[] {
   return musicians.flatMap((m, i) =>
     (m.controls ?? []).flatMap(({ track, rack, mode }): MusicianIssue[] => {
       const owner = musicians
         .slice(0, i)
-        .find((other) => other.controls?.some((c) => c.track === track && (c.rack !== rack || c.mode !== mode)));
-      return owner ? [{ kind: "control_conflict", musician: m.name, track, owner: owner.name }] : [];
+        .find((other) => other.controls?.some((c) => sameRack(c, { track, rack }) && c.mode !== mode));
+      return owner ? [{ kind: "control_conflict", musician: m.name, track, rack, owner: owner.name }] : [];
     }),
   );
 }

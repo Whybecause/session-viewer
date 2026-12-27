@@ -125,13 +125,14 @@ describe("parseDisplaySettings", () => {
     ]);
   });
 
-  test("keeps controls, one per track, and leaves them out when empty", () => {
+  test("keeps controls, one per rack, and leaves them out when empty", () => {
     const view = { first: "ALEX 1", last: "vocal 4" };
     const controls = [
       { track: "ALEX 1", rack: "ALEX 1", mode: "chain" },
+      { track: "ALEX 1", rack: "ARP", mode: "rack" },
       { track: "ALEX 4", rack: "DRUMS", mode: "rack" },
     ];
-    const input = { name: "ALEX", view, controls: [...controls, { track: "ALEX 1", rack: "ARP", mode: "rack" }] };
+    const input = { name: "ALEX", view, controls: [...controls, { track: "ALEX 1", rack: "ARP", mode: "chain" }] };
     expect(parseDisplaySettings({ ...BASE, musicians: [input] })?.musicians).toEqual([{ name: "ALEX", view, cue: null, controls }]);
     expect(parseDisplaySettings({ ...BASE, musicians: [{ name: "ALEX", view, controls: [] }] })?.musicians).toEqual([
       { name: "ALEX", view, cue: null },
@@ -142,7 +143,7 @@ describe("parseDisplaySettings", () => {
     const view = { first: "ALEX 1", last: "vocal 4" };
     const good = { track: "ALEX 1", rack: "ALEX 1", mode: "chain" };
     const broken = { name: "ALEX", view, controls: [good, { track: "ALEX 2", rack: "ALEX 2", mode: "knobs" }] };
-    const twice = { name: "ALEX", view, controls: [good, { ...good, rack: "ARP" }] };
+    const twice = { name: "ALEX", view, controls: [good, { ...good, mode: "rack" }] };
     expect(parseDisplaySettingsPatch({ musicians: [broken] })).toBeNull();
     expect(parseDisplaySettingsPatch({ musicians: [twice] })).toBeNull();
     expect(parseDisplaySettings({ ...BASE, musicians: [broken] })?.musicians).toEqual([

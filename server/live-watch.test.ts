@@ -27,6 +27,7 @@ function harness(
     signalSend: () => signalSend,
     racks,
     chainMacro: () => 16,
+    onClipLaunch: () => undefined,
     controls: { reset: () => undefined, setPanel: () => undefined, touch: () => undefined },
   };
   const generation = new Generation(++currentId, () => currentId, (update) => {
